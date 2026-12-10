@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Time Reverse Stock Calculator – See Past Investments</title>
+    <meta
+      name="description"
+      content="Ever wondered how much you'd have if you invested in Apple, Tesla, or Nvidia years ago? Use our free historical stock calculator."
+    />
+    <style>
+      :root {
+        --bg: #f5f5f4;
+        --card: rgba(255, 255, 255, 0.92);
+        --card-strong: #ffffff;
+        --border: rgba(24, 24, 27, 0.12);
+        --text: #18181b;
+        --muted: #57534e;
+        --accent: #18181b;
+        --danger: #991b1b;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Arial, Helvetica, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(
+            circle at top left,
+            rgba(255, 255, 255, 0.94),
+            transparent 30%
+          ),
+          linear-gradient(
+            180deg,
+            rgba(231, 229, 228, 0.7),
+            rgba(245, 245, 244, 0.95)
+          );
+      }
+
+      .page {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+
+      .ad-slot,
+      .card {
+        border: 1px solid var(--border);
+        border-radius: 28px;
+        background: var(--card);
+        box-shadow: 0 20px 70px rgba(24, 24, 27, 0.07);
+        backdrop-filter: blur(14px);
+      }
+
+      .ad-slot {
+        padding: 16px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .grid {
+        display: grid;
+        gap: 24px;
+        margin-top: 24px;
+      }
+
+      .card {
+        padding: 24px;
+      }
+
+      .eyebrow {
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      h1 {
+        margin: 14px 0 0;
+        font-size: clamp(2.4rem, 5vw, 4.4rem);
+        line-height: 0.95;
+      }
+
+      .lede {
+        max-width: 720px;
+        margin: 16px 0 0;
+        color: var(--muted);
+        font-size: 18px;
+        line-height: 1.7;
+      }
+
+      form {
+        display: grid;
+        gap: 18px;
+        margin-top: 32px;
+      }
+
+      .two-col,
+      .stats {
+        display: grid;
+        gap: 16px;
+      }
+
+      label {
+        display: grid;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #3f3f46;
+      }
+
+      input,
+      select,
+      button {
+        font: inherit;
+      }
+
+      input,
+      select {
+        height: 48px;
+        width: 100%;
+        border: 1px solid #d6d3d1;
+        border-radius: 18px;
+        background: #fff;
+        padding: 0 16px;
+        color: var(--text);
+      }
+
+      .mode-switch {
+        display: inline-flex;
+        gap: 4px;
+        width: fit-content;
+        padding: 4px;
+        border: 1px solid #e7e5e4;
+        border-radius: 999px;
+        background: #fff;
+      }
+
+      .mode-switch button {
+        border: 0;
+        border-radius: 999px;
+        padding: 10px 16px;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .mode-switch button.active {
+        background: var(--accent);
+        color: #fff;
+      }
+
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .actions button {
+        height: 48px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .actions button:disabled {
+        cursor: wait;
+        opacity: 0.65;
+      }
+
+      .hint,
+      .empty,
+      .faq p,
+      .meta,
+      .notice {
+        color: var(--muted);
+        line-height: 1.7;
+      }
+
+      .error,
+      .notice {
+        border-radius: 18px;
+        padding: 12px 14px;
+        font-size: 14px;
+      }
+
+      .error {
+        border: 1px solid #fecaca;
+        background: #fef2f2;
+        color: var(--danger);
+      }
+
+      .notice {
+        border: 1px solid #fde68a;
+        background: #fffbeb;
+      }
+
+      .result-title {
+        margin: 12px 0 0;
+        font-size: 32px;
+        line-height: 1.15;
+      }
+
+      .stats article,
+      .empty {
+        border: 1px solid #e7e5e4;
+        border-radius: 22px;
+        background: #fafaf9;
+        padding: 18px;
+      }
+
+      .label {
+        display: block;
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      .value {
+        display: block;
+        margin-top: 8px;
+        font-size: 28px;
+        font-weight: 700;
+      }
+
+      .spinner {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        margin-right: 8px;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        vertical-align: -3px;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (min-width: 880px) {
+        .grid {
+          grid-template-columns: 1.05fr 0.95fr;
+        }
+
+        .two-col,
+        .stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .actions {
+          align-items: center;
+          flex-direction: row;
+        }
+
+        .actions button {
+          min-width: 160px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="ad-slot">
+        Ad space ready: top banner placeholder for AdSense or sponsorship
+        creative.
+      </div>
+
+      <div class="grid">
+        <section class="card">
+          <p class="eyebrow">Historical stock calculator</p>
+          <h1>What If You Invested...?</h1>
+          <p class="lede">
+            Enter a ticker, amount, and a past date to estimate what that
+            investment would be worth today using adjusted close prices.
+          </p>
+
+          <form id="calculator-form">
+            <div class="two-col">
+              <label>
+                Stock ticker
+                <input
+                  id="ticker"
+                  list="tickers"
+                  maxlength="10"
+                  placeholder="AAPL"
+                  value="AAPL"
+                />
+                <datalist id="tickers">
+                  <option value="AAPL"></option>
+                  <option value="TSLA"></option>
+                  <option value="MSFT"></option>
+                  <option value="NVDA"></option>
+                  <option value="AMZN"></option>
+                  <option value="META"></option>
+                </datalist>
+              </label>
+              <label>
+                Investment amount
+                <input
+                  id="amount"
+                  inputmode="decimal"
+                  min="1"
+                  placeholder="2000"
+                  step="0.01"
+                  value="2000"
+                />
+              </label>
+            </div>
+
+            <div>
+              <div class="mode-switch">
+                <button class="active" data-mode="relative" type="button">
+                  Years ago
+                </button>
+                <button data-mode="specific" type="button">
+                  Specific date
+                </button>
+              </div>
+            </div>
+
+            <div id="relative-group">
+              <label>
+                Years ago
+                <select id="years-ago">
+                  <option value="1">1 year ago</option>
+                  <option value="2" selected>2 years ago</option>
+                  <option value="3">3 years ago</option>
+                  <option value="5">5 years ago</option>
+                  <option value="10">10 years ago</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="specific-group" class="hidden">
+              <label>
+                Choose date
+                <input id="specific-date" type="date" />
+              </label>
+            </div>
+
+            <div class="actions">
+              <button id="submit-button" type="submit">Calculate</button>
+              <p class="hint">
+                Uses Alpha Vantage daily adjusted close data and falls back to
+                the nearest earlier trading day when the market was closed.
+              </p>
+            </div>
+
+            <div id="error" class="error hidden" role="alert"></div>
+            <div id="notice" class="notice hidden"></div>
+          </form>
+        </section>
+
+        <aside>
+          <section class="card">
+            <p class="eyebrow">Result</p>
+            <div id="empty-state" class="empty">
+              Run a calculation to see the historical buy price, shares
+              purchased, current value, profit, and return percentage.
+            </div>
+            <div id="result" class="hidden">
+              <h2 id="result-title" class="result-title"></h2>
+              <p id="result-summary" class="meta"></p>
+              <div class="stats" style="margin-top: 20px">
+                <article>
+                  <span class="label">Past price</span>
+                  <span class="value" id="past-price"></span>
+                  <span class="meta" id="purchase-date"></span>
+                </article>
+                <article>
+                  <span class="label">Current price</span>
+                  <span class="value" id="current-price"></span>
+                  <span class="meta" id="current-date"></span>
+                </article>
+                <article>
+                  <span class="label">Shares purchased</span>
+                  <span class="value" id="shares"></span>
+                </article>
+                <article>
+                  <span class="label">Data freshness</span>
+                  <span
+                    class="value"
+                    id="freshness"
+                    style="font-size: 20px"
+                  ></span>
+                </article>
+              </div>
+              <p
+                id="date-adjustment"
+                class="notice hidden"
+                style="margin-top: 20px"
+              ></p>
+            </div>
+          </section>
+
+          <section class="card faq" style="margin-top: 24px">
+            <p class="eyebrow">FAQ</p>
+            <div style="margin-top: 18px; display: grid; gap: 14px">
+              <div>
+                <strong>How accurate is this?</strong>
+                <p>
+                  It uses Alpha Vantage daily adjusted close prices for split
+                  and dividend adjustments.
+                </p>
+              </div>
+              <div>
+                <strong>Does it include dividends?</strong>
+                <p>
+                  Yes. Adjusted close reflects dividend-adjusted historical
+                  values.
+                </p>
+              </div>
+              <div>
+                <strong>What stocks are supported?</strong>
+                <p>Any US stock ticker covered by Alpha Vantage.</p>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <script>
+      const API_KEY = "YOUR_DEMO_KEY";
+      // Replace with your actual Alpha Vantage API key.
+
+      const ONE_HOUR_MS = 60 * 60 * 1000;
+      const currencyFormatter = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 2,
+      });
+
+      const numberFormatter = new Intl.NumberFormat("en-US", {
+        maximumFractionDigits: 2,
+      });
+
+      const form = document.getElementById("calculator-form");
+      const tickerInput = document.getElementById("ticker");
+      const amountInput = document.getElementById("amount");
+      const yearsAgoSelect = document.getElementById("years-ago");
+      const specificDateInput = document.getElementById("specific-date");
+      const relativeGroup = document.getElementById("relative-group");
+      const specificGroup = document.getElementById("specific-group");
+      const submitButton = document.getElementById("submit-button");
+      const errorBox = document.getElementById("error");
+      const noticeBox = document.getElementById("notice");
+      const resultBox = document.getElementById("result");
+      const emptyState = document.getElementById("empty-state");
+      const dateAdjustment = document.getElementById("date-adjustment");
+
+      let dateMode = "relative";
+
+      specificDateInput.value = getYearsAgoDate(2);
+      specificDateInput.max = toInputDate(new Date());
+
+      document.querySelectorAll("[data-mode]").forEach((button) => {
+        button.addEventListener("click", () => {
+          dateMode = button.dataset.mode;
+          document.querySelectorAll("[data-mode]").forEach((entry) => {
+            entry.classList.toggle("active", entry === button);
+          });
+          relativeGroup.classList.toggle("hidden", dateMode !== "relative");
+          specificGroup.classList.toggle("hidden", dateMode !== "specific");
+        });
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearMessages();
+
+        const ticker = tickerInput.value.trim().toUpperCase();
+        const amount = Number(amountInput.value);
+        const requestedDate =
+          dateMode === "relative"
+            ? getYearsAgoDate(Number(yearsAgoSelect.value))
+            : specificDateInput.value;
+
+        if (!/^[A-Z.\-]{1,10}$/.test(ticker)) {
+          showError("Enter a valid US stock ticker such as AAPL or NVDA.");
+          return;
+        }
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+          showError("Enter an investment amount greater than zero.");
+          return;
+        }
+
+        if (!requestedDate || requestedDate > toInputDate(new Date())) {
+          showError("Choose a date in the past.");
+          return;
+        }
+
+        setLoading(true);
+
+        try {
+          const payload = await getSeries(ticker);
+          const dates = Object.keys(payload.timeSeries).sort((left, right) =>
+            right.localeCompare(left),
+          );
+          const purchaseDate = dates.find((date) => date <= requestedDate);
+          const currentDate = dates[0];
+
+          if (!purchaseDate || !currentDate) {
+            throw new Error("No price history is available for that ticker.");
+          }
+
+          const pastPrice = payload.timeSeries[purchaseDate]["adjustedClose"];
+          const currentPrice = payload.timeSeries[currentDate]["adjustedClose"];
+          const shares = amount / pastPrice;
+          const currentValue = shares * currentPrice;
+          const profit = currentValue - amount;
+          const percent = (profit / amount) * 100;
+
+          renderResult({
+            amount,
+            currentDate,
+            currentPrice,
+            currentValue,
+            dateAdjusted: purchaseDate !== requestedDate,
+            lastRefreshed: payload.meta.lastRefreshed,
+            pastPrice,
+            profit,
+            purchaseDate,
+            requestedDate,
+            shares,
+            ticker,
+            percent,
+          });
+
+          if (payload.notice) {
+            showNotice(payload.notice);
+          }
+        } catch (error) {
+          showError(
+            error instanceof Error
+              ? error.message
+              : "Unable to complete the calculation right now.",
+          );
+        } finally {
+          setLoading(false);
+        }
+      });
+
+      // Cache daily series in localStorage for one hour to reduce API calls.
+      async function getSeries(ticker) {
+        const cached = readCache(ticker);
+        if (cached) {
+          return cached;
+        }
+
+        const url = new URL("https://www.alphavantage.co/query");
+        url.searchParams.set("function", "TIME_SERIES_DAILY_ADJUSTED");
+        url.searchParams.set("outputsize", "full");
+        url.searchParams.set("symbol", ticker);
+        url.searchParams.set("apikey", API_KEY);
+
+        const response = await fetch(url);
+        const payload = await response.json();
+
+        if (!response.ok) {
+          throw new Error("Unable to reach Alpha Vantage right now.");
+        }
+
+        if (payload.Note) {
+          throw new Error("Rate limit exceeded, try again in a little while.");
+        }
+
+        if (payload["Error Message"]) {
+          throw new Error(`Ticker ${ticker} was not found in Alpha Vantage.`);
+        }
+
+        const timeSeries = payload["Time Series (Daily)"];
+        const meta = payload["Meta Data"];
+        if (!timeSeries || !meta) {
+          throw new Error("Alpha Vantage returned incomplete price data.");
+        }
+
+        const normalized = {
+          meta: {
+            symbol: meta["2. Symbol"] || ticker,
+            lastRefreshed: meta["3. Last Refreshed"],
+          },
+          notice:
+            API_KEY === "YOUR_DEMO_KEY"
+              ? "This demo uses a placeholder key. Replace it with a real Alpha Vantage key for production use."
+              : "",
+          timeSeries: Object.fromEntries(
+            Object.entries(timeSeries)
+              .map(([date, values]) => {
+                const adjustedClose = Number(values["5. adjusted close"]);
+                return Number.isFinite(adjustedClose)
+                  ? [date, { adjustedClose }]
+                  : null;
+              })
+              .filter(Boolean),
+          ),
+        };
+
+        writeCache(ticker, normalized);
+        return normalized;
+      }
+
+      function readCache(ticker) {
+        const raw = localStorage.getItem(`alpha-vantage:${ticker}`);
+        if (!raw) {
+          return null;
+        }
+
+        try {
+          const parsed = JSON.parse(raw);
+          if (Date.now() - parsed.timestamp > ONE_HOUR_MS) {
+            localStorage.removeItem(`alpha-vantage:${ticker}`);
+            return null;
+          }
+          return parsed.data;
+        } catch {
+          localStorage.removeItem(`alpha-vantage:${ticker}`);
+          return null;
+        }
+      }
+
+      function writeCache(ticker, data) {
+        localStorage.setItem(
+          `alpha-vantage:${ticker}`,
+          JSON.stringify({ data, timestamp: Date.now() }),
+        );
+      }
+
+      function renderResult(result) {
+        emptyState.classList.add("hidden");
+        resultBox.classList.remove("hidden");
+
+        document.getElementById("result-title").textContent =
+          `Your ${formatCurrency(result.amount)} would be worth ${formatCurrency(result.currentValue)} today.`;
+        document.getElementById("result-summary").textContent =
+          `${result.profit >= 0 ? "Gain" : "Loss"}: ${formatCurrency(result.profit)} (${formatPercent(result.percent)})`;
+        document.getElementById("past-price").textContent = formatCurrency(
+          result.pastPrice,
+        );
+        document.getElementById("purchase-date").textContent = formatDate(
+          result.purchaseDate,
+        );
+        document.getElementById("current-price").textContent = formatCurrency(
+          result.currentPrice,
+        );
+        document.getElementById("current-date").textContent = formatDate(
+          result.currentDate,
+        );
+        document.getElementById("shares").textContent = numberFormatter.format(
+          result.shares,
+        );
+        document.getElementById("freshness").textContent = result.lastRefreshed;
+
+        if (result.dateAdjusted) {
+          dateAdjustment.textContent = `Market data for ${formatDate(result.requestedDate)} was unavailable, so the calculator used the closest earlier trading day: ${formatDate(result.purchaseDate)}.`;
+          dateAdjustment.classList.remove("hidden");
+        } else {
+          dateAdjustment.classList.add("hidden");
+          dateAdjustment.textContent = "";
+        }
+      }
+
+      function clearMessages() {
+        errorBox.classList.add("hidden");
+        errorBox.textContent = "";
+        noticeBox.classList.add("hidden");
+        noticeBox.textContent = "";
+      }
+
+      function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.remove("hidden");
+      }
+
+      function showNotice(message) {
+        if (!message) {
+          return;
+        }
+
+        noticeBox.textContent = message;
+        noticeBox.classList.remove("hidden");
+      }
+
+      function setLoading(isLoading) {
+        submitButton.disabled = isLoading;
+        submitButton.innerHTML = isLoading
+          ? '<span class="spinner"></span>Calculating'
+          : "Calculate";
+      }
+
+      function getYearsAgoDate(years) {
+        const nextDate = new Date();
+        nextDate.setFullYear(nextDate.getFullYear() - years);
+        return toInputDate(nextDate);
+      }
+
+      function toInputDate(date) {
+        const localDate = new Date(
+          date.getTime() - date.getTimezoneOffset() * 60000,
+        );
+        return localDate.toISOString().slice(0, 10);
+      }
+
+      function formatCurrency(value) {
+        return currencyFormatter.format(value);
+      }
+
+      function formatPercent(value) {
+        return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+      }
+
+      function formatDate(value) {
+        return new Intl.DateTimeFormat("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        }).format(new Date(`${value}T00:00:00`));
+      }
+    </script>
+  </body>
+</html>
