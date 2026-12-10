@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { portfolioTotals, positionFromCalculation } from "./portfolio.ts";
 import { isDateOnly, simulate } from "./simulation.ts";
 
 const near = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-8, `${value} != ${expected}`);
@@ -67,4 +68,31 @@ test("calendar dates reject rollover and non-ISO inputs", () => {
   assert.equal(isDateOnly("2024-02-29"), true);
   assert.equal(isDateOnly("2026-02-29"), false);
   assert.equal(isDateOnly("2026-02-01T00:00:00Z"), false);
+});
+
+test("portfolio values use each lot's own investment and keep currencies separate", () => {
+  const first = simulate(100, "2024-01-01", [
+    quote("2024-01-01", 10), quote("2024-02-01", 20),
+  ], [dividend("2024-02-01", 1)], []);
+  const second = simulate(300, "2024-01-02", [
+    quote("2024-01-02", 10), quote("2024-03-01", 5),
+  ], [], []);
+  const lot = (id, simulation, currency, requestedStartDate) => positionFromCalculation(id, {
+    ...simulation, ticker: "LOT", name: "Example", currency, requestedStartDate, source: "yahoo",
+  });
+  const a = lot("a", first, "USD", "2024-01-01");
+  const b = lot("b", second, "USD", "2024-01-02");
+  const c = lot("c", first, "EUR", "2024-01-01");
+  assert.equal(b.usedStartDate, "2024-01-02");
+  assert.equal(b.asOf, "2024-03-01");
+  const [usd, eur] = portfolioTotals([a, b, c], "reinvest");
+  assert.equal(usd.currency, "USD");
+  near(usd.invested, 400);
+  near(usd.value, 360);
+  near(usd.profit, -40);
+  near(usd.percentage, -10);
+  assert.equal(eur.currency, "EUR");
+  near(eur.value, 210);
+  near(portfolioTotals([a, b], "price")[0].value, 350);
+  assert.deepEqual(portfolioTotals([], "cash"), []);
 });

@@ -3,25 +3,15 @@
 import { useState, type FormEvent, type PointerEvent } from "react";
 import { PERIODS, SCENARIOS, type Calculation, type Scenario } from "../simulation";
 
+import { positionFromCalculation } from "../portfolio";
+import { formatDate, formatPercent, money } from "./investment-format";
+import { Portfolio, updatePortfolio } from "./portfolio";
+
 const tickers = [
   ["NVDA", "NVIDIA"], ["AAPL", "Apple"], ["MSFT", "Microsoft"],
   ["AMZN", "Amazon"], ["META", "Meta"], ["TSLA", "Tesla"],
 ] as const;
 const scenarios = Object.keys(SCENARIOS) as Scenario[];
-const dates = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
-const formatDate = (date: string) => dates.format(new Date(date));
-const formatPercent = (value: number) => `${percent.format(value)}%`;
-
-function money(currency: string, value: number, compact = false) {
-  const format = new Intl.NumberFormat("en", {
-    style: /^[A-Z]{3}$/.test(currency) ? "currency" : "decimal",
-    currency: /^[A-Z]{3}$/.test(currency) ? currency : undefined,
-    notation: compact ? "compact" : "standard",
-    maximumFractionDigits: compact ? 1 : 2,
-  }).format(value);
-  return /^[A-Z]{3}$/.test(currency) ? format : `${format} ${currency}`;
-}
 
 function GrowthChart({ result, scenario }: { result: Calculation; scenario: Scenario }) {
   const [selected, setSelected] = useState<number | null>(null);
@@ -99,12 +89,23 @@ export function InvestmentCalculator() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [added, setAdded] = useState(false);
+
+  function addToPortfolio() {
+    if (!result || added) return;
+    const id = crypto.getRandomValues(new Uint32Array(4)).join("-");
+    const position = positionFromCalculation(id, result);
+    updatePortfolio(current => [...current, position]);
+    setAdded(true);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;
     setLoading(true);
     setError("");
     setResult(null);
+    setAdded(false);
     const params = new URLSearchParams({ ticker: ticker.trim(), amount, period });
     if (period === "custom") params.set("startDate", start);
     try {
@@ -199,6 +200,12 @@ export function InvestmentCalculator() {
                   <strong>{formatMoney(result.scenarios[key].value)}</strong>
                 </button>)}
               </div>
+              <div className="add-position">
+                <button className="portfolio-button" type="button" onClick={addToPortfolio} disabled={added}>
+                  Add to portfolio
+                </button>
+                <span className="muted" role="status">{added ? "Added to portfolio" : ""}</span>
+              </div>
               <GrowthChart key={scenario} result={result} scenario={scenario} />
               <dl className="metrics">
                 <div><dt>Annualized return</dt><dd>{metrics.cagr === null ? "—" : formatPercent(metrics.cagr)}</dd></div>
@@ -235,6 +242,8 @@ export function InvestmentCalculator() {
           ) : <p className="muted">Yahoo Finance reported no dividend or split events during this holding period.</p>}
         </section>}
       </div>
+
+      <Portfolio />
 
       <details className="methodology" id="methodology">
         <summary>How the simulation works</summary>
