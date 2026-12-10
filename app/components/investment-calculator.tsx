@@ -223,24 +223,27 @@ export function InvestmentCalculator() {
               <p>{loading ? "Fetching daily prices and corporate actions…" : "Run a simulation to compare your returns."}</p>
             </div>
           )}
-        </section>
 
-        {result && <section className="panel events">
-          <div className="section-head"><h2>Corporate actions</h2><span>{result.actions.length} during holding period</span></div>
-          {result.actions.length > 0 ? (
-            <ul tabIndex={0} aria-label="Corporate action history">
-              {result.actions.map((action, index) => (
-                <li key={`${action.kind}-${action.date}-${index}`}>
-                  <time dateTime={action.date}>{formatDate(action.date)}</time>
-                  <span>{action.kind === "split" ? "Stock split" : "Dividend ex-date"}</span>
-                  <strong>{action.kind === "split"
-                    ? `${action.numerator} for ${action.denominator}`
-                    : `${formatMoney(action.cash)} cash · ${formatMoney(action.reinvested)} reinvested`}</strong>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="muted">Yahoo Finance reported no dividend or split events during this holding period.</p>}
-        </section>}
+          {result && <details className="events">
+            <summary>
+              <span>Corporate actions</span>
+              <span className="event-count">{result.actions.length} {result.actions.length === 1 ? "event" : "events"}</span>
+            </summary>
+            {result.actions.length > 0 ? (
+              <ul tabIndex={0} aria-label="Corporate action history">
+                {result.actions.map((action, index) => (
+                  <li key={`${action.kind}-${action.date}-${index}`}>
+                    <time dateTime={action.date}>{formatDate(action.date)}</time>
+                    <span>{action.kind === "split" ? "Stock split" : "Dividend ex-date"}</span>
+                    <strong>{action.kind === "split"
+                      ? `${action.numerator} for ${action.denominator}`
+                      : `${formatMoney(action.cash)} cash · ${formatMoney(action.reinvested)} reinvested`}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted">Yahoo Finance reported no dividend or split events during this holding period.</p>}
+          </details>}
+        </section>
       </div>
 
       <Portfolio />
