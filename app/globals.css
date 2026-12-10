@@ -150,7 +150,21 @@ button:hover:not(:disabled) { border-color: var(--accent); }
   gap: .55rem 1rem; margin-top: .9rem; padding-top: .75rem; border-top: 1px solid var(--line);
 }
 .portfolio-allocation figcaption { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
-.portfolio-pie { width: clamp(5rem, 15vw, 8rem); aspect-ratio: 1; border-radius: 50%; }
+.portfolio-pie {
+  position: relative; isolation: isolate; width: clamp(5rem, 15vw, 8rem); aspect-ratio: 1;
+  border-radius: 50%; transform: scaleY(.88) translateY(-.22rem);
+}
+.portfolio-pie::before, .portfolio-pie::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit;
+}
+.portfolio-pie::before {
+  transform: translateY(clamp(.42rem, 1vw, .65rem));
+  filter: brightness(.58) saturate(.9);
+  box-shadow: 0 .45rem .7rem #0009, inset 0 -.16rem .24rem #0005;
+}
+.portfolio-pie::after {
+  box-shadow: inset 0 1px 1px #fff8, inset 0 -.2rem .48rem #0003, inset 0 0 0 1px #ffffff38;
+}
 .allocation-legend { display: grid; gap: .35rem; max-width: 22rem; }
 .allocation-legend li {
   display: grid; grid-template-columns: .65rem minmax(0, 1fr) auto auto;
