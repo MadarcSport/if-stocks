@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Time Reverse Stock Calculator – See Past Investments",
+  title: "IF Stocks | Historical Investment Simulator",
   description:
-    "Ever wondered how much you'd have if you invested in Apple, Tesla, or Nvidia years ago? Use our free historical stock calculator.",
+    "Compare the historical value of a stock investment with price returns, cash dividends, and dividend reinvestment.",
 };
 
 export default function RootLayout({

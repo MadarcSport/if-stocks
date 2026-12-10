@@ -1,341 +1,246 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent, type PointerEvent } from "react";
+import { PERIODS, SCENARIOS, type Calculation, type Scenario } from "../simulation";
 
-const POPULAR_TICKERS = ["AAPL", "TSLA", "MSFT", "NVDA", "AMZN", "META"];
+const tickers = [
+  ["NVDA", "NVIDIA"], ["AAPL", "Apple"], ["MSFT", "Microsoft"],
+  ["AMZN", "Amazon"], ["META", "Meta"], ["TSLA", "Tesla"],
+] as const;
+const scenarios = Object.keys(SCENARIOS) as Scenario[];
+const dates = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
+const formatDate = (date: string) => dates.format(new Date(date));
+const formatPercent = (value: number) => `${percent.format(value)}%`;
 
-type PeriodKey = "oneYear" | "twoYears" | "fiveYears";
-
-type CalculateApiResponse = {
-  ticker: string;
-  amount: number;
-  asOf: string;
-  currentPrice: number;
-  period: PeriodKey;
-  years: number;
-  requestedStartDate: string;
-  usedStartDate: string;
-  sharesBought: number;
-  startPrice: number;
-  endPrice: number;
-  currentValue: number;
-  profit: number;
-  percentage: number;
-  source: "yahoo" | "demo";
-  notice?: string;
-};
-
-const currencyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 2,
-});
-
-const numberFormatter = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 2,
-});
-
-function formatCurrency(value: number) {
-  return currencyFormatter.format(value);
+function money(currency: string, value: number, compact = false) {
+  const format = new Intl.NumberFormat("en", {
+    style: /^[A-Z]{3}$/.test(currency) ? "currency" : "decimal",
+    currency: /^[A-Z]{3}$/.test(currency) ? currency : undefined,
+    notation: compact ? "compact" : "standard",
+    maximumFractionDigits: compact ? 1 : 2,
+  }).format(value);
+  return /^[A-Z]{3}$/.test(currency) ? format : `${format} ${currency}`;
 }
 
-function formatPercent(value: number) {
-  const prefix = value > 0 ? "+" : "";
-  return `${prefix}${value.toFixed(2)}%`;
-}
+function GrowthChart({ result, scenario }: { result: Calculation; scenario: Scenario }) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const { history, currency } = result;
+  const values = history.map(point => point.values[scenario]);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const spread = high - low;
+  const firstDay = Date.parse(history[0].date);
+  const span = Date.parse(result.asOf) - firstDay;
+  const plot = history.map((point, index) => ({
+    x: span ? (Date.parse(point.date) - firstDay) / span * 800 : 0,
+    y: spread ? 172 - (values[index] - low) / spread * 154 : 95,
+  }));
+  const index = selected ?? plot.length - 1;
+  const current = plot[index];
+  const line = plot.map(point => `${point.x},${point.y}`).join(" ");
 
-function formatDisplayDate(value: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(`${value}T00:00:00`));
-}
+  function inspect(event: PointerEvent<SVGSVGElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width * 800;
+    const nearest = plot.findIndex((point, position) =>
+      position === plot.length - 1 || x <= (point.x + plot[position + 1].x) / 2);
+    setSelected(nearest);
+  }
 
-function isValidTicker(value: string) {
-  return /^[A-Z.\-]{1,10}$/.test(value);
+  return (
+    <figure className="growth">
+      <figcaption className="section-head">
+        <h3>Portfolio history</h3>
+        <span>{formatDate(history[index].date)} · {money(currency, values[index])}</span>
+      </figcaption>
+      <div className="plot">
+        <div className="scale" aria-hidden="true">
+          <span>{money(currency, high, true)}</span>
+          <span>{money(currency, (high + low) / 2, true)}</span>
+          <span>{money(currency, low, true)}</span>
+        </div>
+        <svg viewBox="0 0 800 190" preserveAspectRatio="none" role="img"
+          aria-label={`Portfolio history from ${formatDate(result.usedStartDate)} to ${formatDate(result.asOf)}`}
+          onPointerMove={inspect} onPointerLeave={() => setSelected(null)}>
+          <defs>
+            <linearGradient id="growth-fill" x2="0" y2="1">
+              <stop stopColor="#5ae7ac" stopOpacity=".25" />
+              <stop offset="1" stopColor="#5ae7ac" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[18, 95, 172].map(y => <line key={y} x1="0" y1={y} x2="800" y2={y} className="gridline" />)}
+          <polygon points={`0,190 ${line} ${plot[plot.length - 1].x},190`} fill="url(#growth-fill)" />
+          <polyline points={line} className="chart-line" />
+          <line x1={current.x} x2={current.x} y1="0" y2="190" className="chart-marker" />
+          <line x1={current.x} x2={current.x} y1={current.y} y2={current.y} className="chart-dot" />
+        </svg>
+      </div>
+      {history.length > 1 && (
+        <input className="chart-slider" type="range" min="0" max={history.length - 1}
+          value={index} aria-label="Inspect a trading session"
+          aria-valuetext={`${formatDate(history[index].date)}, ${money(currency, values[index])}`}
+          onChange={event => setSelected(Number(event.target.value))} />
+      )}
+      <div className="date-axis">
+        <span>{formatDate(result.usedStartDate)}</span><span>{formatDate(result.asOf)}</span>
+      </div>
+    </figure>
+  );
 }
 
 export function InvestmentCalculator() {
-  const [ticker, setTicker] = useState("AAPL");
-  const [amount, setAmount] = useState("2000");
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodKey>("twoYears");
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [ticker, setTicker] = useState("NVDA");
+  const [amount, setAmount] = useState("1000");
+  const [period, setPeriod] = useState<keyof typeof PERIODS | "custom">("fiveYears");
+  const [start, setStart] = useState("");
+  const [scenario, setScenario] = useState<Scenario>("reinvest");
+  const [result, setResult] = useState<Calculation | null>(null);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<CalculateApiResponse | null>(null);
 
-  async function runCalculation(periodToUse: PeriodKey) {
-    const normalizedTicker = ticker.trim().toUpperCase();
-    const amountValue = Number(amount);
-
-    if (!isValidTicker(normalizedTicker)) {
-      setError("Enter a valid stock ticker such as AAPL or NVDA.");
-      setResult(null);
-      return;
-    }
-
-    if (!Number.isFinite(amountValue) || amountValue <= 0) {
-      setError("Enter an investment amount greater than zero.");
-      setResult(null);
-      return;
-    }
-
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
     setLoading(true);
-    setError(null);
-    setNotice(null);
-
+    setError("");
+    setResult(null);
+    const params = new URLSearchParams({ ticker: ticker.trim(), amount, period });
+    if (period === "custom") params.set("startDate", start);
     try {
-      const response = await fetch(
-        `/api/calculate?ticker=${encodeURIComponent(normalizedTicker)}&amount=${encodeURIComponent(String(amountValue))}&period=${encodeURIComponent(periodToUse)}`,
-      );
-      const payload = (await response.json()) as
-        | CalculateApiResponse
-        | { error: string };
-
-      if (!response.ok || "error" in payload) {
-        throw new Error(
-          "error" in payload
-            ? payload.error
-            : "Unable to fetch ROI data right now.",
-        );
-      }
-
+      const response = await fetch(`/api/calculate?${params}`);
+      const payload = await response.json() as Calculation | { error: string };
+      if ("error" in payload) throw new Error(payload.error);
+      if (!response.ok) throw new Error("Unable to run the simulation. Try again shortly.");
       setResult(payload);
-      setNotice(payload.notice ?? null);
-    } catch (submissionError) {
-      setError(
-        submissionError instanceof Error
-          ? submissionError.message
-          : "Unable to complete the calculation right now.",
-      );
-      setResult(null);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Unable to run the simulation.");
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    await runCalculation(selectedPeriod);
-  }
-
-  const periodEntries: Array<[PeriodKey, string]> = [
-    ["oneYear", "1 Year"],
-    ["twoYears", "2 Years"],
-    ["fiveYears", "5 Years"],
-  ];
-  const selectedPeriodLabel =
-    periodEntries.find(([key]) => key === selectedPeriod)?.[1] ?? "2 Years";
+  const metrics = result?.scenarios[scenario];
+  const formatMoney = (value: number) => money(result?.currency ?? "USD", value);
 
   return (
-    <main className="px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-        <div className="rounded-[28px] border border-border bg-surface px-5 py-4 text-center text-sm text-zinc-500 shadow-[0_18px_60px_rgba(24,24,27,0.06)] backdrop-blur sm:px-6">
-          Ad space ready: top banner placeholder for AdSense or sponsorship
-          creative.
-        </div>
+    <main className="workspace">
+      <header className="topbar">
+        <div className="brand"><span className="brand-icon" aria-hidden="true">↗</span> IF<span>Stocks</span></div>
+        <a href="#methodology">Methodology</a>
+      </header>
 
-        <section className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-          <div className="rounded-[32px] border border-border bg-surface px-6 py-8 shadow-[0_24px_80px_rgba(24,24,27,0.08)] backdrop-blur sm:px-8">
-            <p className="text-sm font-medium uppercase tracking-[0.24em] text-zinc-500">
-              Demo stock calculator
-            </p>
-            <h1 className="mt-4 max-w-xl text-4xl font-semibold tracking-tight text-zinc-950 sm:text-5xl">
-              What If You Invested...?
-            </h1>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-600 sm:text-lg">
-              Enter a ticker and amount to estimate your ROI from 1, 2, and 5
-              years ago.
-            </p>
+      <section className="intro" aria-labelledby="page-title">
+        <p className="eyebrow">Historical investment simulator</p>
+        <h1 id="page-title">What if you <em>had invested?</em></h1>
+        <p>See how a past investment would have grown through price changes, stock splits, and dividends.</p>
+      </section>
 
-            <form className="mt-8 grid gap-5" onSubmit={handleSubmit}>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <label className="grid gap-2 text-sm font-medium text-zinc-700">
-                  Stock ticker
-                  <input
-                    className="h-12 rounded-2xl border border-zinc-200 bg-white px-4 text-base uppercase text-zinc-950 outline-none transition focus:border-zinc-400"
-                    list="popular-tickers"
-                    maxLength={10}
-                    name="ticker"
-                    onChange={(event) =>
-                      setTicker(event.target.value.toUpperCase())
-                    }
-                    placeholder="AAPL"
-                    value={ticker}
-                  />
-                  <datalist id="popular-tickers">
-                    {POPULAR_TICKERS.map((entry) => (
-                      <option key={entry} value={entry} />
-                    ))}
-                  </datalist>
-                </label>
-
-                <label className="grid gap-2 text-sm font-medium text-zinc-700">
-                  Investment amount
-                  <input
-                    className="h-12 rounded-2xl border border-zinc-200 bg-white px-4 text-base text-zinc-950 outline-none transition focus:border-zinc-400"
-                    inputMode="decimal"
-                    min="1"
-                    name="amount"
-                    onChange={(event) => setAmount(event.target.value)}
-                    placeholder="2000"
-                    step="0.01"
-                    value={amount}
-                  />
-                </label>
-              </div>
-
-              <div className="grid gap-2 text-sm font-medium text-zinc-700">
-                <span>Time horizon</span>
-                <div className="inline-flex w-fit rounded-full border border-zinc-200 bg-white p-1">
-                  {periodEntries.map(([key, label]) => (
-                    <button
-                      className={`rounded-full px-4 py-2 text-sm transition ${
-                        selectedPeriod === key
-                          ? "bg-zinc-950 text-white"
-                          : "text-zinc-600"
-                      }`}
-                      key={key}
-                      onClick={() => {
-                        setSelectedPeriod(key);
-                        if (key !== selectedPeriod) {
-                          void runCalculation(key);
-                        }
-                      }}
-                      type="button"
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <button
-                  className="inline-flex h-12 items-center justify-center rounded-full bg-zinc-950 px-6 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
-                  disabled={loading}
-                  type="submit"
-                >
-                  {loading ? (
-                    <span className="inline-flex items-center gap-2">
-                      <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                      Calculating
-                    </span>
-                  ) : (
-                    "Calculate"
-                  )}
-                </button>
-                <p className="text-sm leading-6 text-zinc-500">
-                  Runs against your backend route and returns ROI for the
-                  selected horizon.
-                </p>
-              </div>
-
-              {error ? (
-                <p
-                  className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-                  role="alert"
-                >
-                  {error}
-                </p>
-              ) : null}
-
-              {notice ? (
-                <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                  {notice}
-                </p>
-              ) : null}
-            </form>
-          </div>
-
-          <aside className="grid gap-6">
-            <section className="rounded-[32px] border border-border bg-surface-strong px-6 py-8 shadow-[0_24px_80px_rgba(24,24,27,0.07)] sm:px-8">
-              <p className="text-sm font-medium uppercase tracking-[0.22em] text-zinc-500">
-                Results
-              </p>
-              {result ? (
-                <div className="mt-5 grid gap-6">
-                  <div>
-                    <p className="text-sm text-zinc-500">Current snapshot</p>
-                    <p className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950">
-                      {result.ticker} at {formatCurrency(result.currentPrice)}
-                    </p>
-                    <p className="mt-2 text-base text-zinc-600">
-                      As of {formatDisplayDate(result.asOf)}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-4">
-                    <p className="text-sm font-medium text-zinc-700">
-                      Selected horizon: {selectedPeriodLabel}
-                    </p>
-                    <p className="mt-2 text-xl font-semibold text-zinc-950">
-                      {formatCurrency(result.currentValue)}
-                    </p>
-                    <p className="mt-1 text-sm text-zinc-600">
-                      Shares bought:{" "}
-                      {numberFormatter.format(result.sharesBought)}
-                    </p>
-                    <p className="mt-1 text-sm text-zinc-600">
-                      Historical price: {formatCurrency(result.startPrice)} on{" "}
-                      {formatDisplayDate(result.usedStartDate)}
-                    </p>
-                    <p className="mt-1 text-sm text-zinc-600">
-                      Profit/Loss: {formatCurrency(result.profit)} (
-                      {formatPercent(result.percentage)})
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      Data source:{" "}
-                      {result.source === "demo" ? "Demo mode" : "Yahoo Finance"}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-5 rounded-3xl border border-dashed border-zinc-300 bg-zinc-50 px-5 py-8 text-sm leading-7 text-zinc-500">
-                  Run a calculation to see estimated value, shares purchased,
-                  and return percentages for 1, 2, and 5 years.
-                </div>
+      <div className="dashboard">
+        <form className="panel inputs" onSubmit={submit}>
+          <h2>Investment setup</h2>
+          <fieldset disabled={loading}>
+            <label htmlFor="ticker">Stock ticker</label>
+            <input id="ticker" list="tickers" value={ticker} required maxLength={20}
+              autoComplete="off" spellCheck={false} onChange={event => setTicker(event.target.value.toUpperCase())} />
+            <datalist id="tickers">{tickers.map(([symbol, name]) =>
+              <option key={symbol} value={symbol} label={name} />
+            )}</datalist>
+            <div className="ticker-list" aria-label="Popular tickers">
+              {tickers.slice(0, 3).map(([symbol]) =>
+                <button type="button" key={symbol} aria-pressed={ticker === symbol}
+                  onClick={() => setTicker(symbol)}>{symbol}</button>
               )}
-            </section>
+            </div>
 
-            <section className="rounded-[32px] border border-border bg-surface px-6 py-8 shadow-[0_24px_80px_rgba(24,24,27,0.06)] sm:px-8">
-              <p className="text-sm font-medium uppercase tracking-[0.22em] text-zinc-500">
-                FAQ
-              </p>
-              <div className="mt-5 grid gap-4 text-sm leading-7 text-zinc-600">
-                <div>
-                  <h2 className="font-semibold text-zinc-950">
-                    Which prices are used?
-                  </h2>
-                  <p>
-                    Yahoo Finance daily prices when available. If Yahoo is
-                    unreachable, deterministic demo-mode prices are used.
-                  </p>
-                </div>
-                <div>
-                  <h2 className="font-semibold text-zinc-950">
-                    Why might dates differ a little?
-                  </h2>
-                  <p>
-                    The backend picks the nearest candle at or before each
-                    1-year, 2-year, or 5-year target date.
-                  </p>
-                </div>
-                <div>
-                  <h2 className="font-semibold text-zinc-950">
-                    Does this include taxes or fees?
-                  </h2>
-                  <p>
-                    No, this is a pure price-based estimate to compare rough ROI
-                    scenarios.
-                  </p>
-                </div>
+            <label htmlFor="amount">Initial investment</label>
+            <input id="amount" type="number" min=".01" max="1000000000" step=".01" required
+              value={amount} aria-describedby="currency-note" onChange={event => setAmount(event.target.value)} />
+            <small id="currency-note">In the stock’s trading currency</small>
+
+            <fieldset className="choice">
+              <legend>Purchase date</legend>
+              <div className="periods">
+                {Object.entries(PERIODS).map(([key, years]) => (
+                  <button type="button" key={key} aria-pressed={period === key}
+                    onClick={() => setPeriod(key as keyof typeof PERIODS)}>{years}Y</button>
+                ))}
+                <button type="button" aria-pressed={period === "custom"}
+                  onClick={() => setPeriod("custom")}>Custom</button>
               </div>
-            </section>
-          </aside>
+              {period === "custom" && <input type="date" aria-label="Custom purchase date"
+                value={start} min="1900-01-01" required onChange={event => setStart(event.target.value)} />}
+            </fieldset>
+
+            <button type="submit" className="submit">{loading ? "Calculating…" : "Run simulation"} <span aria-hidden="true">↗</span></button>
+          </fieldset>
+          {error && <p className="error" role="alert">{error}</p>}
+        </form>
+
+        <section className="panel result" aria-busy={loading}>
+          <div className="section-head">
+            <h2>Portfolio value</h2>
+            <span className="data-source">Yahoo Finance</span>
+          </div>
+          {result && metrics ? (
+            <>
+              <div className="summary">
+                <p>{result.name} <span>· {result.ticker}</span></p>
+                <strong>{formatMoney(metrics.value)}</strong>
+                <div className={metrics.profit < 0 ? "loss" : "gain"}>
+                  {metrics.profit > 0 && "+"}{formatMoney(metrics.profit)} · {formatPercent(metrics.percentage)}
+                </div>
+                <small>As of {formatDate(result.asOf)} · {result.currency}</small>
+              </div>
+              <div className="scenarios" aria-label="Dividend treatment">
+                {scenarios.map(key => <button type="button" key={key} aria-pressed={scenario === key}
+                  onClick={() => setScenario(key)}>
+                  <span>{SCENARIOS[key]}</span>
+                  <strong>{formatMoney(result.scenarios[key].value)}</strong>
+                </button>)}
+              </div>
+              <GrowthChart key={scenario} result={result} scenario={scenario} />
+              <dl className="metrics">
+                <div><dt>Annualized return</dt><dd>{metrics.cagr === null ? "—" : formatPercent(metrics.cagr)}</dd></div>
+                <div><dt>Investment multiple</dt><dd>{metrics.multiplier.toLocaleString("en", { maximumFractionDigits: 2 })}×</dd></div>
+                <div><dt>{scenario === "reinvest" ? "Dividends reinvested" : "Cash dividends"}</dt>
+                  <dd>{formatMoney(scenario === "reinvest" ? result.dividendsReinvested : scenario === "cash" ? result.cash : 0)}</dd></div>
+              </dl>
+              {result.requestedStartDate !== result.usedStartDate && (
+                <p className="muted">First available session on or after {formatDate(result.requestedStartDate)} was {formatDate(result.usedStartDate)}.</p>
+              )}
+            </>
+          ) : (
+            <div className="empty" role="status">
+              <span aria-hidden="true">↗</span>
+              <p>{loading ? "Fetching daily prices and corporate actions…" : "Run a simulation to compare your returns."}</p>
+            </div>
+          )}
         </section>
+
+        {result && <section className="panel events">
+          <div className="section-head"><h2>Corporate actions</h2><span>{result.actions.length} during holding period</span></div>
+          {result.actions.length > 0 ? (
+            <ul tabIndex={0} aria-label="Corporate action history">
+              {result.actions.map((action, index) => (
+                <li key={`${action.kind}-${action.date}-${index}`}>
+                  <time dateTime={action.date}>{formatDate(action.date)}</time>
+                  <span>{action.kind === "split" ? "Stock split" : "Dividend ex-date"}</span>
+                  <strong>{action.kind === "split"
+                    ? `${action.numerator} for ${action.denominator}`
+                    : `${formatMoney(action.cash)} cash · ${formatMoney(action.reinvested)} reinvested`}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted">Yahoo Finance reported no dividend or split events during this holding period.</p>}
+        </section>}
       </div>
+
+      <details className="methodology" id="methodology">
+        <summary>How the simulation works</summary>
+        <p>The simulation buys fractional shares at the first available daily close on or after the purchase date and values them at Yahoo Finance’s latest available daily price, which can be intraday. Prices already account for splits. The cash scenario holds dividends without interest. The reinvestment scenario buys more shares at the ex-date close or the next available close. A purchase at the ex-date close earns no dividend that day.</p>
+        <p>Values use the stock’s trading currency and exclude taxes, fees, currency conversion, and non-dividend distributions. Dividends are modeled on ex-dates. Actual payment and reinvestment dates can differ.</p>
+      </details>
     </main>
   );
 }
