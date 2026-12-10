@@ -144,3 +144,22 @@ button:hover:not(:disabled) { border-color: var(--accent); }
   .portfolio-positions li > div { grid-column: 1 / -1; }
   .portfolio-positions .portfolio-button { justify-self: start; }
 }
+
+.portfolio-allocation {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
+  gap: .55rem 1rem; margin-top: .9rem; padding-top: .75rem; border-top: 1px solid var(--line);
+}
+.portfolio-allocation figcaption { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
+.portfolio-pie { width: clamp(5rem, 15vw, 8rem); aspect-ratio: 1; border-radius: 50%; }
+.allocation-legend { display: grid; gap: .35rem; max-width: 22rem; }
+.allocation-legend li {
+  display: grid; grid-template-columns: .65rem minmax(0, 1fr) auto auto;
+  align-items: center; gap: .4rem; overflow-wrap: anywhere; font-size: .82rem;
+}
+.allocation-swatch { width: .65rem; height: .65rem; border-radius: 50%; }
+.allocation-legend small { text-align: right; }
+@media (max-width: 460px) {
+  .portfolio-allocation { gap: .55rem; }
+  .allocation-legend li { grid-template-columns: .65rem minmax(0, 1fr) auto; gap: .1rem .35rem; }
+  .allocation-legend small { grid-column: 2 / -1; }
+}

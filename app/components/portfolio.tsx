@@ -51,6 +51,39 @@ function signedMoney(currency: string, value: number) {
   return `${value > 0 ? "+" : ""}${money(currency, value)}`;
 }
 
+const sliceColors = ["#70ebba", "#72b7ff", "#ffcb7a", "#ba9dff", "#ff98ae", "#72dadf"];
+const allocationPercent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 });
+
+function PortfolioAllocation({ total }: { total: ReturnType<typeof portfolioTotals>[number] }) {
+  let start = 0;
+  const slices = [];
+  for (const [index, holding] of total.allocation.entries()) {
+    const color = sliceColors[index] ?? `hsl(${Math.round(index * 137.508) % 360} 70% 65%)`;
+    const end = index === total.allocation.length - 1 ? 100 : start + holding.share * 100;
+    const stop = `${color} ${start}% ${end}%`;
+    start = end;
+    slices.push({ ...holding, color, stop });
+  }
+
+  return (
+    <figure className="portfolio-allocation">
+      <figcaption>Allocation by stock</figcaption>
+      <div className="portfolio-pie" aria-hidden="true"
+        style={{ backgroundColor: slices[0].color, backgroundImage: `conic-gradient(${slices.map(slice => slice.stop).join(", ")})` }} />
+      <ul className="allocation-legend" aria-label="Allocation by stock">
+        {slices.map(slice => (
+          <li key={slice.ticker}>
+            <span className="allocation-swatch" aria-hidden="true" style={{ backgroundColor: slice.color }} />
+            <strong>{slice.ticker}</strong>
+            <span>{allocationPercent.format(slice.share)}</span>
+            <small>{money(total.currency, slice.value)}</small>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
 export function Portfolio() {
   const snapshot = useSyncExternalStore(subscribe, readSnapshot, () => "[]");
   const positions = readPositions(snapshot);
@@ -85,6 +118,7 @@ export function Portfolio() {
                     {signedMoney(total.currency, total.profit)} · {formatPercent(total.percentage)}
                   </dd></div>
                 </dl>
+                <PortfolioAllocation total={total} />
               </section>
             ))}
           </div>

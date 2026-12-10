@@ -81,7 +81,7 @@ test("portfolio values use each lot's own investment and keep currencies separat
     ...simulation, ticker: "LOT", name: "Example", currency, requestedStartDate, source: "yahoo",
   });
   const a = lot("a", first, "USD", "2024-01-01");
-  const b = lot("b", second, "USD", "2024-01-02");
+  const b = { ...lot("b", second, "USD", "2024-01-02"), ticker: "TWO" };
   const c = lot("c", first, "EUR", "2024-01-01");
   assert.equal(b.usedStartDate, "2024-01-02");
   assert.equal(b.asOf, "2024-03-01");
@@ -93,6 +93,9 @@ test("portfolio values use each lot's own investment and keep currencies separat
   near(usd.percentage, -10);
   assert.equal(eur.currency, "EUR");
   near(eur.value, 210);
+  assert.deepEqual(usd.allocation.map(({ ticker, value }) => [ticker, value]), [["LOT", 210], ["TWO", 150]]);
+  near(usd.allocation[0].share, 210 / 360);
+  near(portfolioTotals([a, { ...a, id: "another" }], "cash")[0].allocation[0].value, 420);
   near(portfolioTotals([a, b], "price")[0].value, 350);
   assert.deepEqual(portfolioTotals([], "cash"), []);
 });
